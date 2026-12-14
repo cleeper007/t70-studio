@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060a">
+<title>T70 Studio</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<div class="wrap">
+  <header class="glass">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <div class="title">T70 Studio</div>
+        <div class="sub" id="watchVersion">Close GloryFit, then connect</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span id="status" class="status"><i></i><span id="statusText">Offline</span></span>
+      <button id="btnConnect" class="cta">Connect</button>
+      <button id="btnDisconnect" class="hidden">Disconnect</button>
+    </div>
+  </header>
+
+  <nav class="tabs glass" role="tablist">
+    <button class="tab active" data-tab="today">Today</button>
+    <button class="tab" data-tab="sleep">Sleep</button>
+    <button class="tab" data-tab="trends">Trends</button>
+    <button class="tab" data-tab="data">Data</button>
+  </nav>
+
+  <div id="noBle" class="glass banner hidden">
+    This browser can't use Bluetooth. On a Mac, open this in <b>Google Chrome</b>. On iPhone, host it online and use the <b>Bluefy</b> app.
+    You can still look around with demo data from the Data tab.
+  </div>
+  <div id="pwNotice" class="glass banner warn hidden">Your watch wants a pairing password. This version doesn't handle that yet.</div>
+  <div id="demoNotice" class="glass banner warn hidden">You're looking at demo data. Clear it from the Data tab before syncing your real watch.</div>
+  <div id="syncBar" class="glass banner hidden"><span id="syncText">Syncing</span></div>
+
+  <!-- ============================== TODAY ============================== -->
+  <main id="tab-today" class="tabpane">
+    <section class="glass hero">
+      <div class="hero-top">
+        <div class="eyebrow">Today</div>
+        <div class="date" id="today"></div>
+      </div>
+      <div class="rings">
+        <div class="ring">
+          <svg viewBox="0 0 150 150"><circle class="track" cx="75" cy="75" r="62" fill="none" stroke-width="11"/>
+            <circle id="ringSteps" class="val" cx="75" cy="75" r="62" fill="none" stroke="var(--green)" style="color:var(--green)" stroke-width="11" stroke-linecap="round" transform="rotate(-90 75 75)"/>
+            <text x="75" y="80" text-anchor="middle" class="ring-num" id="stepsNum">--</text>
+            <text x="75" y="101" text-anchor="middle" class="ring-unit">STEPS</text></svg>
+          <div class="ring-label">Activity</div>
+          <div class="ring-sub" id="stepsMeta">Goal 8,000</div>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 150 150"><circle class="track" cx="75" cy="75" r="62" fill="none" stroke-width="11"/>
+            <circle id="ringSleep" class="val" cx="75" cy="75" r="62" fill="none" stroke="var(--violet)" style="color:var(--violet)" stroke-width="11" stroke-linecap="round" transform="rotate(-90 75 75)"/>
+            <text x="75" y="80" text-anchor="middle" class="ring-num" id="sleepNum">--</text>
+            <text x="75" y="101" text-anchor="middle" class="ring-unit">SLEEP SCORE</text></svg>
+          <div class="ring-label">Sleep</div>
+          <div class="ring-sub" id="sleepRingSub">Last night</div>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 150 150"><circle class="track" cx="75" cy="75" r="62" fill="none" stroke-width="11"/>
+            <circle id="ringHr" class="val" cx="75" cy="75" r="62" fill="none" stroke="var(--red)" style="color:var(--red)" stroke-width="11" stroke-linecap="round" transform="rotate(-90 75 75)"/>
+            <text x="75" y="80" text-anchor="middle" class="ring-num" id="hrNum">--</text>
+            <text x="75" y="101" text-anchor="middle" class="ring-unit">BPM</text></svg>
+          <div class="ring-label">Heart</div>
+          <div class="ring-sub" id="hrRingSub">Resting</div>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 150 150"><circle class="track" cx="75" cy="75" r="62" fill="none" stroke-width="11"/>
+            <circle id="ringBatt" class="val" cx="75" cy="75" r="62" fill="none" stroke="var(--yellow)" style="color:var(--yellow)" stroke-width="11" stroke-linecap="round" transform="rotate(-90 75 75)"/>
+            <text x="75" y="80" text-anchor="middle" class="ring-num" id="battNum">--</text>
+            <text x="75" y="101" text-anchor="middle" class="ring-unit">% BATTERY</text></svg>
+          <div class="ring-label">Watch</div>
+          <div class="ring-sub" id="batteryMeta"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="glass tile">
+        <div class="tile-head"><div class="eyebrow">Heart rate</div><span class="chip" id="hrChip">Idle</span></div>
+        <div class="metric"><span class="heart" id="heartIcon">&#9829;</span> <span id="hr">--</span><small>bpm</small></div>
+        <svg class="spark" viewBox="0 0 300 90" preserveAspectRatio="none">
+          <defs><linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ff4d5e" stop-opacity="0.45"/><stop offset="1" stop-color="#ff4d5e" stop-opacity="0"/></linearGradient></defs>
+          <path id="sparkArea" fill="url(#sparkFill)" d=""/>
+          <path id="sparkLine" fill="none" stroke="#ff6b78" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" d=""/>
+        </svg>
+        <div class="zone" id="zone"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="note" id="hrMeta">Start a live reading from your wrist</div>
+        <div class="tools" style="margin-top:12px"><button data-needs-conn id="btnHr">Start live</button></div>
+      </section>
+
+      <section class="glass tile">
+        <div class="tile-head"><div class="eyebrow">Blood oxygen</div><span class="chip" id="spo2Chip">Ready</span></div>
+        <div class="metric" id="spo2">--<small>%</small></div>
+        <div class="note" id="spo2Meta">Spot check, takes about a minute. Keep your arm still.</div>
+        <div class="tools" style="margin-top:12px"><button data-needs-conn id="btnSpo2">Measure</button></div>
+        <div class="eyebrow" style="margin-top:22px">This week</div>
+        <div id="weekInsight" class="note" style="font-size:14px;color:var(--text)">Sync a few nights to see your trends.</div>
+      </section>
+
+      <section class="glass tile wide">
+        <div class="tile-head"><div class="eyebrow">Send to your wrist</div><span class="count"><span id="msgCount">0</span> / 127</span></div>
+        <textarea id="msg" maxlength="127" placeholder="Type anything. It pops up and buzzes on your watch."></textarea>
+        <div class="composer-foot">
+          <select id="msgType">
+            <option value="4">Notification</option>
+            <option value="3">Text message</option>
+            <option value="19">Email</option>
+          </select>
+          <button data-needs-conn id="btnSend" class="cta">Send</button>
+        </div>
+        <div class="note" id="sendMeta"></div>
+      </section>
+
+      <section class="glass tile wide">
+        <div class="tile-head"><div class="eyebrow">Watch</div></div>
+        <div class="tools">
+          <button data-needs-conn id="btnSync">Sync history</button>
+          <button data-needs-conn id="btnTime">Sync time</button>
+          <button data-needs-conn id="btnBattery">Check battery</button>
+          <button data-needs-conn id="btnPing">Buzz my watch</button>
+        </div>
+        <div class="note">Press "Find phone" on the watch and this screen will light up and beep.</div>
+        <details class="log">
+          <summary>Bluetooth log</summary>
+          <div id="log"></div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============================== SLEEP ============================== -->
+  <main id="tab-sleep" class="tabpane hidden">
+    <section class="glass hero">
+      <div class="hero-top">
+        <div class="eyebrow">Last night</div>
+        <div class="nightnav">
+          <button class="mini" id="nightPrev" aria-label="Previous night">&#8249;</button>
+          <span class="date" id="nightDate">--</span>
+          <button class="mini" id="nightNext" aria-label="Next night">&#8250;</button>
+        </div>
+      </div>
+      <div class="sleep-top">
+        <div class="ring">
+          <svg viewBox="0 0 150 150"><circle class="track" cx="75" cy="75" r="62" fill="none" stroke-width="11"/>
+            <circle id="ringNight" class="val" cx="75" cy="75" r="62" fill="none" stroke="var(--violet)" style="color:var(--violet)" stroke-width="11" stroke-linecap="round" transform="rotate(-90 75 75)"/>
+            <text x="75" y="80" text-anchor="middle" class="ring-num" id="nightScore">--</text>
+            <text x="75" y="101" text-anchor="middle" class="ring-unit">SCORE</text></svg>
+        </div>
+        <div class="stats">
+          <div><div class="eyebrow">Asleep</div><div class="stat" id="nAsleep">--</div></div>
+          <div><div class="eyebrow">Fell asleep</div><div class="stat" id="nBed">--</div></div>
+          <div><div class="eyebrow">Woke up</div><div class="stat" id="nWake">--</div></div>
+          <div><div class="eyebrow">Efficiency</div><div class="stat" id="nEff">--</div></div>
+        </div>
+      </div>
+      <div class="eyebrow" style="margin-top:18px">Stages</div>
+      <svg id="hypno" class="hypno" viewBox="0 0 600 150" preserveAspectRatio="none"></svg>
+      <div class="hypno-axis" id="hypnoAxis"></div>
+      <div class="stagebar" id="stageBar"></div>
+      <div class="legend" id="stageLegend"></div>
+      <div class="note" id="stageNote"></div>
+    </section>
+
+    <div class="grid">
+      <section class="glass tile wide">
+        <div class="tile-head"><div class="eyebrow">Time asleep</div>
+          <div class="seg" data-range-for="sleep"><button data-r="14">2W</button><button data-r="30" class="on">1M</button><button data-r="90">3M</button></div></div>
+        <svg id="chSleepDur" class="chart" data-h="230"></svg>
+        <div class="note" id="sleepDurNote"></div>
+      </section>
+      <section class="glass tile">
+        <div class="tile-head"><div class="eyebrow">When you fall asleep</div></div>
+        <svg id="chBedtime" class="chart" data-h="200"></svg>
+        <div class="note" id="bedNote"></div>
+      </section>
+      <section class="glass tile">
+        <div class="tile-head"><div class="eyebrow">Sleep quality</div></div>
+        <svg id="chScore" class="chart" data-h="200"></svg>
+        <div class="note" id="scoreNote"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============================== TRENDS ============================== -->
+  <main id="tab-trends" class="tabpane hidden">
+    <section class="glass tile" style="margin-bottom:14px">
+      <div class="tile-head"><div class="eyebrow">What's changing</div><span class="chip">Last 7 days vs the 7 before</span></div>
+      <div id="insights" class="insights"></div>
+      <div class="kpis" id="kpis"></div>
+    </section>
+    <div class="grid">
+      <section class="glass tile wide">
+        <div class="tile-head"><div class="eyebrow">Resting heart rate</div>
+          <div class="seg" data-range-for="trends"><button data-r="14">2W</button><button data-r="30" class="on">1M</button><button data-r="90">3M</button></div></div>
+        <svg id="chRhr" class="chart" data-h="230"></svg>
+        <div class="note">Estimated from your heart rate while asleep. Lower usually means better recovery.</div>
+      </section>
+      <section class="glass tile">
+        <div class="tile-head"><div class="eyebrow">Steps</div></div>
+        <svg id="chSteps" class="chart" data-h="200"></svg>
+      </section>
+      <section class="glass tile">
+        <div class="tile-head"><div class="eyebrow">Overnight blood oxygen</div></div>
+        <svg id="chSpo2" class="chart" data-h="200"></svg>
+      </section>
+    </div>
+    <div class="fine">Trends are for your own curiosity, not medical advice. Cheap wrist sensors can be off, especially if the band is loose.</div>
+  </main>
+
+  <!-- ============================== DATA ============================== -->
+  <main id="tab-data" class="tabpane hidden">
+    <div class="grid">
+      <section class="glass tile wide">
+        <div class="tile-head"><div class="eyebrow">Apple Health</div><span class="chip" id="healthChip">Not exported yet</span></div>
+        <div class="note" style="color:var(--text)">Sends your steps, heart rate, blood oxygen and sleep to the Health app through an iPhone Shortcut.
+          Only new data goes out each time, so nothing gets logged twice. Setup guide: <b>docs/APPLE_HEALTH.md</b>.</div>
+        <div class="tools" style="margin-top:12px">
+          <button id="btnHealthCopy" class="cta">Copy new data for Shortcut</button>
+          <button id="btnHealthFile">Download as file</button>
+          <button id="btnHealthAll">Re-export everything</button>
+        </div>
+        <div class="note" id="healthMeta"></div>
+      </section>
+      <section class="glass tile">
+        <div class="tile-head"><div class="eyebrow">Your history</div></div>
+        <div class="note" id="dbStats" style="color:var(--text)"></div>
+        <div class="note">History is saved in this browser and keeps growing every time you sync, even though the watch only holds about a week.</div>
+        <div class="tools" style="margin-top:12px">
+          <button id="btnBackup">Back up</button>
+          <label class="btnlike">Restore<input type="file" id="fileRestore" accept="application/json" hidden></label>
+        </div>
+      </section>
+      <section class="glass tile">
+        <div class="tile-head"><div class="eyebrow">Demo and reset</div></div>
+        <div class="note">Try the Sleep and Trends screens with 45 days of fake data.</div>
+        <div class="tools" style="margin-top:12px">
+          <button id="btnDemo">Load demo data</button>
+          <button id="btnClear" class="danger">Erase all data</button>
+        </div>
+      </section>
+    </div>
+    <div class="fine" id="stageGuessNote"></div>
+  </main>
+
+  <footer>
+    T70 Studio · built for the T70 (Realtek RTL8763EWE, GloryFit family)<br>
+    Protocol from public community research (Gadgetbridge GloryFit driver, davidbuzz/RyzeWaveWatch notes).<br>
+    This app only reaches the watch's normal command channels, never its firmware update services.
+  </footer>
+</div>
+
+<div id="findOverlay" class="hidden">
+  <div class="ping"></div>
+  <div class="big">Your watch is looking for you</div>
+  <div>Find phone was pressed on the watch.</div>
+  <button id="btnFound" class="cta">Found it</button>
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
