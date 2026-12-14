@@ -169,7 +169,6 @@
       <div class="hypno-axis" id="hypnoAxis"></div>
       <div class="stagebar" id="stageBar"></div>
       <div class="legend" id="stageLegend"></div>
-      <div class="note" id="stageNote"></div>
     </section>
 
     <div class="grid">
@@ -204,7 +203,6 @@
         <div class="tile-head"><div class="eyebrow">Resting heart rate</div>
           <div class="seg" data-range-for="trends"><button data-r="14">2W</button><button data-r="30" class="on">1M</button><button data-r="90">3M</button></div></div>
         <svg id="chRhr" class="chart" data-h="230"></svg>
-        <div class="note">Estimated from your heart rate while asleep. Lower usually means better recovery.</div>
       </section>
       <section class="glass tile">
         <div class="tile-head"><div class="eyebrow">Steps</div></div>
@@ -215,7 +213,6 @@
         <svg id="chSpo2" class="chart" data-h="200"></svg>
       </section>
     </div>
-    <div class="fine">Trends are for your own curiosity, not medical advice. Cheap wrist sensors can be off, especially if the band is loose.</div>
   </main>
 
   <!-- ============================== DATA ============================== -->
@@ -223,8 +220,7 @@
     <div class="grid">
       <section class="glass tile wide">
         <div class="tile-head"><div class="eyebrow">Apple Health</div><span class="chip" id="healthChip">Not exported yet</span></div>
-        <div class="note" style="color:var(--text)">Sends your steps, heart rate, blood oxygen and sleep to the Health app through an iPhone Shortcut.
-          Only new data goes out each time, so nothing gets logged twice. Setup guide: <b>docs/APPLE_HEALTH.md</b>.</div>
+        <div class="note" style="color:var(--text)">Sends steps, heart rate, blood oxygen and sleep to Health through the "T70 to Health" Shortcut.</div>
         <div class="tools" style="margin-top:12px">
           <button id="btnHealthCopy" class="cta">Copy new data for Shortcut</button>
           <button id="btnHealthFile">Download as file</button>
@@ -235,7 +231,6 @@
       <section class="glass tile">
         <div class="tile-head"><div class="eyebrow">Your history</div></div>
         <div class="note" id="dbStats" style="color:var(--text)"></div>
-        <div class="note">History is saved in this browser and keeps growing every time you sync, even though the watch only holds about a week.</div>
         <div class="tools" style="margin-top:12px">
           <button id="btnBackup">Back up</button>
           <label class="btnlike">Restore<input type="file" id="fileRestore" accept="application/json" hidden></label>
@@ -243,21 +238,14 @@
       </section>
       <section class="glass tile">
         <div class="tile-head"><div class="eyebrow">Demo and reset</div></div>
-        <div class="note">Try the Sleep and Trends screens with 45 days of fake data.</div>
         <div class="tools" style="margin-top:12px">
           <button id="btnDemo">Load demo data</button>
           <button id="btnClear" class="danger">Erase all data</button>
         </div>
       </section>
     </div>
-    <div class="fine" id="stageGuessNote"></div>
   </main>
 
-  <footer>
-    T70 Studio · built for the T70 (Realtek RTL8763EWE, GloryFit family)<br>
-    Protocol from public community research (Gadgetbridge GloryFit driver, davidbuzz/RyzeWaveWatch notes).<br>
-    This app only reaches the watch's normal command channels, never its firmware update services.
-  </footer>
 </div>
 
 <div id="findOverlay" class="hidden">

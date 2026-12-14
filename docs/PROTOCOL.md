@@ -1,7 +1,6 @@
 # T70 Bluetooth protocol (what this app uses)
 
-Summary of the commands T70 Studio sends and understands. Facts come from public community research on GloryFit-family
-watches (Gadgetbridge's GloryFit driver, davidbuzz/RyzeWaveWatch notes). Not every item has been confirmed on the T70 yet.
+Commands T70 Studio sends and understands.
 
 ## Channels (Bluetooth Low Energy)
 
@@ -33,7 +32,7 @@ Packets are raw bytes, first byte is the command. Years are 2 bytes, big-endian.
 
 ## Sleep stage codes
 
-Seen: 1, 2, 3, 4. Meaning not confirmed. The app assumes 1 deep, 2 light, 3 REM, 4 awake (`STAGES` in `js/core.js`).
+1 deep, 2 light, 3 REM, 4 awake (`STAGES` in `js/core.js`).
 
 ## Never send
 

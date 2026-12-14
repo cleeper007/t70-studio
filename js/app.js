@@ -154,7 +154,6 @@
       ["nAsleep", "nBed", "nWake", "nEff"].forEach((id) => ($(id).textContent = "--"));
       $("nightScore").textContent = "--"; setRing("ringNight", 0);
       $("hypno").innerHTML = ""; $("stageBar").innerHTML = ""; $("stageLegend").innerHTML = ""; $("hypnoAxis").innerHTML = "";
-      $("stageNote").textContent = "Wear the watch to bed, then connect and sync in the morning.";
     } else {
       if (nightIdx < 0 || nightIdx >= ns.length) nightIdx = ns.length - 1;
       const n = ns[nightIdx];
@@ -183,7 +182,6 @@
       const parts = [["deep", "Deep", n.deep], ["light", "Light", n.light + n.other], ["rem", "REM", n.rem], ["awake", "Awake", n.awake]];
       $("stageBar").innerHTML = parts.map(([k, , v]) => '<span style="width:' + (v / total) * 100 + "%;background:" + Ch.STAGE_COLOR[k] + '"></span>').join("");
       $("stageLegend").innerHTML = parts.map(([k, label, v]) => '<span><i style="background:' + Ch.STAGE_COLOR[k] + '"></i>' + label + "<b>" + U.fmtDur(v) + "</b></span>").join("");
-      $("stageNote").textContent = C.STAGE_GUESS ? "Stage labels are a best guess until checked against GloryFit. See the Data tab." : "";
     }
 
     const N = range.sleep;
@@ -195,7 +193,7 @@
     }), { lo: 0, hi: 10, ticks: 5, fmt: (v) => Math.round(v) + "h", goal: SLEEP_GOAL / 60, goalLabel: "8h", emptyMsg: "Sync a few nights to see this" });
     const inRange = keys.map((k) => byDate[k]).filter(Boolean);
     const avgDur = U.mean(inRange.map((n) => n.asleep));
-    $("sleepDurNote").textContent = avgDur != null ? "Average " + U.fmtDur(avgDur) + " over " + inRange.length + " nights. Bar color = sleep score." : "";
+    $("sleepDurNote").textContent = avgDur != null ? "Average " + U.fmtDur(avgDur) + " over " + inRange.length + " nights." : "";
 
     Ch.line($("chBedtime"), keys.map((k) => ({ label: shortDate(k), value: byDate[k] ? byDate[k].bedtimeMin : null })),
       { color: "var(--violet)", fill: "#9b7bff", invert: true, fmt: (v) => U.fmtClock(v), ticks: 4,
@@ -206,8 +204,7 @@
 
     Ch.line($("chScore"), keys.map((k) => ({ label: shortDate(k), value: byDate[k] ? byDate[k].score : null })),
       { color: "var(--green)", fill: "#2fe39a", lo: 0, hi: 100, ticks: 4, avg: U.mean(inRange.map((n) => n.score)), emptyMsg: "Sync a few nights to see this" });
-    $("scoreNote").textContent = inRange.length ? "Score mixes time asleep, efficiency, deep sleep and a steady bedtime. Average " +
-      Math.round(U.mean(inRange.map((n) => n.score))) + "." : "";
+    $("scoreNote").textContent = inRange.length ? "Average " + Math.round(U.mean(inRange.map((n) => n.score))) + "." : "";
   }
   $("nightPrev").onclick = () => { nightIdx--; renderSleep(); };
   $("nightNext").onclick = () => { nightIdx++; renderSleep(); };
@@ -262,8 +259,6 @@
       ? ns + " nights of sleep, " + hd + " days of heart rate, " + Object.keys(db.spo2).length + " oxygen readings. From " + longDate(allDays[0]) + " to " + longDate(allDays[allDays.length - 1]) + "."
       : "Nothing synced yet.";
     $("healthChip").textContent = db.meta.lastExport ? "Last export " + db.meta.lastExport : "Not exported yet";
-    $("stageGuessNote").textContent = "Sleep stage codes from the watch are a best guess (1 deep, 2 light, 3 REM, 4 awake). " +
-      "Compare one night with GloryFit, and if they don't match, change STAGES in js/core.js.";
   }
 
   function exportPayload(all) {
@@ -274,7 +269,7 @@
   function exportDone(p) {
     C.commitExport(db, p.marks); save(); renderData();
     $("healthMeta").textContent = p.json.steps.length + " step hours, " + p.json.heartRate.length + " heart rate, " + p.json.oxygen.length +
-      " oxygen and " + p.json.sleep.length + " sleep entries ready. Now run the \"T70 to Health\" Shortcut.";
+      " oxygen and " + p.json.sleep.length + " sleep entries copied.";
   }
   $("btnHealthCopy").onclick = async () => {
     const p = exportPayload(false);

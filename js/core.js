@@ -228,7 +228,7 @@
     return out;
   }
 
-  // T70 Studio's own sleep score (0-100). Not a medical measure. See docs/ANALYSIS.md.
+  // T70 Studio sleep score (0-100). See docs/ANALYSIS.md.
   function sleepScore(n, typicalBedtime, targetMin = 480) {
     const clamp = (x) => Math.max(0, Math.min(1, x));
     const dur = clamp(n.asleep / targetMin) * 40;
@@ -359,7 +359,7 @@
       if (Math.abs(p) >= 0.1) out.push({ tone: p > 0 ? "good" : "neutral", text: "Steps are " + (p > 0 ? "up " : "down ") + Math.round(Math.abs(p) * 100) + "% this week (" + Math.round(h.steps).toLocaleString("en-US") + " a day)." });
     }
     if (h.spo2Count >= 6 && h.spo2Under90 / h.spo2Count > 0.2) {
-      out.push({ tone: "bad", text: "Quite a few blood oxygen readings were under 90%. Wrist sensors are often off, especially with a loose band, but if it keeps happening it's worth mentioning to a doctor." });
+      out.push({ tone: "bad", text: Math.round((h.spo2Under90 / h.spo2Count) * 100) + "% of blood oxygen readings were under 90% this week." });
     }
     return out;
   }

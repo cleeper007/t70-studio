@@ -1,6 +1,6 @@
 # How the analysis works
 
-Everything lives in `js/core.js` and runs in your browser. None of it is medical advice.
+Everything lives in `js/core.js`.
 
 ## Nights
 
@@ -15,7 +15,7 @@ Bedtimes are compared as minutes after 6 PM, so 11:30 PM and 12:30 AM count as o
 
 ## Sleep score (0 to 100)
 
-T70 Studio's own score, made up for this app:
+
 
 | Part | Points | Full points when |
 |---|---|---|
@@ -25,8 +25,6 @@ T70 Studio's own score, made up for this app:
 | Steady bedtime | 15 | Same as your usual bedtime (0 points when 90+ min off) |
 
 "Usual bedtime" is the median of your previous 14 nights (needs at least 3).
-
-Because the stage labels are a guess (see the README), the deep sleep part is the least reliable.
 
 ## Resting heart rate
 
@@ -49,4 +47,4 @@ The Trends tab compares the last 7 days with the 7 before. An insight only shows
 | Sleep score | changes by 3+ points |
 | Resting heart rate | changes by 2+ bpm |
 | Steps | changes by 10%+ (today is left out because it isn't over) |
-| Blood oxygen | more than 20% of readings under 90% (suggests mentioning it to a doctor if it keeps happening) |
+| Blood oxygen | more than 20% of readings under 90% |

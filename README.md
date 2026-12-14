@@ -1,7 +1,7 @@
 # T70 Studio
 
 A replacement for the GloryFit app, built for my T70 smartwatch (Realtek RTL8763EWE, GloryFit family).
-It runs in the browser and talks to the watch directly over Bluetooth. No account, no cloud, no ads.
+Runs in the browser and talks to the watch directly over Bluetooth.
 
 ## What it does
 
@@ -27,8 +27,7 @@ It runs in the browser and talks to the watch directly over Bluetooth. No accoun
 - Back up and restore your history
 - Demo data so you can try every screen before syncing
 
-The watch only remembers about a week. T70 Studio saves everything it syncs in the browser,
-so your history keeps growing for as long as you keep syncing.
+History is saved locally on every sync, so it keeps growing past the week the watch holds.
 
 ## Run it
 
@@ -36,26 +35,9 @@ so your history keeps growing for as long as you keep syncing.
 2. On your Mac, open `index.html` in **Google Chrome**. Safari can't use Bluetooth from web pages.
 3. Click **Connect** and pick your T70. It syncs automatically. Sync once a day (every morning works well) so no data gets lost.
 
-Keep the folder together: `index.html` loads the files in `css/` and `js/`.
-
 ### On iPhone
 iPhone browsers can't use Bluetooth, except the free **Bluefy** app. Bluefy only works with pages served over HTTPS,
 so the app has to be hosted somewhere. GitHub Pages works for public repos (or private repos on a paid GitHub plan).
-
-## Things to know
-
-- **Sleep stage labels are a best guess.** The watch sends stage codes 1 to 4, and nobody has publicly confirmed which is which.
-  The app assumes 1 deep, 2 light, 3 REM, 4 awake. Compare one night with GloryFit, and if it's off, change `STAGES` in `js/core.js`.
-- **It hasn't been tested on a real T70 yet.** The commands follow research on sibling GloryFit watches. If something doesn't
-  respond, open the Bluetooth log on the Today tab and look at what came back.
-- **Not medical advice.** Cheap wrist sensors can be off, especially with a loose band.
-- **Your data stays in your browser.** Clearing browser data erases it, so use Back up now and then.
-
-## Safety
-
-The app only asks the browser for the watch's normal command channels (`55FF`, `56FF`) and the standard battery service.
-The firmware update services (`D0FF`, `6287`) are deliberately left out, so the browser blocks any access to them.
-It never sends the factory reset command.
 
 ## Project layout
 
@@ -68,12 +50,3 @@ js/app.js           Bluetooth connection, syncing, screens
 tests/              node tests for core.js   ->   npm test
 docs/               Apple Health guide, protocol notes, how the analysis works
 ```
-
-## Credits
-
-Protocol knowledge comes from public community research on GloryFit-family watches, mainly
-[Gadgetbridge](https://gadgetbridge.org/gadgets/wearables/gloryfit/)'s GloryFit driver and the
-[davidbuzz/RyzeWaveWatch](https://github.com/davidbuzz/RyzeWaveWatch) protocol notes.
-This code is an independent implementation and doesn't copy code from either project.
-
-Made for use with my own watch.
