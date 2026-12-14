@@ -57,8 +57,9 @@
     data.forEach((d, i) => {
       if (d.value == null) return;
       const h = Math.max(2, f.H - f.B - y(Math.max(lo, d.value)));
-      el("rect", { x: f.L + bw * i + bw * 0.18, y: f.H - f.B - h, width: Math.max(2, bw * 0.64), height: h, rx: Math.min(6, bw * 0.3),
+      const r = el("rect", { x: f.L + bw * i + bw * 0.18, y: f.H - f.B - h, width: Math.max(2, bw * 0.64), height: h, rx: Math.min(6, bw * 0.3),
         fill: d.color || "var(--violet)", opacity: d.dim ? 0.45 : 0.95 }, svg);
+      el("title", {}, r).textContent = d.label + ": " + (opts.tip ? opts.tip(d.value) : fmt(d.value));
     });
     if (opts.goal != null) {
       const gy = y(opts.goal);
@@ -98,7 +99,12 @@
       el("line", { x1: f.L, x2: f.W - f.R, y1: ay, y2: ay, stroke: "rgba(255,255,255,0.35)", "stroke-dasharray": "6 6", "stroke-width": 1.5 }, svg);
     }
     el("path", { d, fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
-    pts.forEach((p) => el("circle", { cx: x(p.i), cy: y(p.v), r: data.length > 45 ? 2 : 3, fill: color }, svg));
+    pts.forEach((p) => {
+      el("circle", { cx: x(p.i), cy: y(p.v), r: data.length > 45 ? 2 : 3, fill: color }, svg);
+      // bigger invisible target so hovering shows the value
+      const hit = el("circle", { cx: x(p.i), cy: y(p.v), r: Math.max(8, bw / 2), fill: "transparent" }, svg);
+      el("title", {}, hit).textContent = data[p.i].label + ": " + (opts.tip ? opts.tip(p.v) : fmt(p.v));
+    });
     xLabels(svg, f, data.map((q) => q.label), Math.max(3, Math.floor(f.W / 90)));
   }
 

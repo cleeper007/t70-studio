@@ -19,7 +19,20 @@
   try { storage = window.localStorage; } catch (e) { storage = null; }
 
   let db = C.loadDb(storage);
-  const save = () => { try { C.saveDb(storage, db); } catch (e) { log("sys", "Couldn't save: " + e.message); } };
+  const F = window.FolderStore;
+  let folderTimer = null, folderSavedAt = null;
+  const save = () => {
+    try { C.saveDb(storage, db); } catch (e) { log("sys", "Couldn't save: " + e.message); }
+    if (F && F.supported && !db.meta.demo) {
+      clearTimeout(folderTimer);
+      folderTimer = setTimeout(saveToFolder, 1500);
+    }
+  };
+  async function saveToFolder() {
+    try {
+      if (await F.save(db, U.dayKey(new Date()))) { folderSavedAt = new Date(); updateFolderUi(); }
+    } catch (e) { log("sys", "Couldn't save to folder: " + e.message); updateFolderUi(); }
+  }
 
   let device = null, chrCmdW = null, chrDataW = null;
   let hrOn = false, spo2StartedAt = 0;
@@ -51,14 +64,18 @@
   }
 
   // ================================================================ tabs
+  const TABS = ["today", "sleep", "trends", "data"];
   function showTab(name) {
+    if (!TABS.includes(name)) name = "today";
+    currentTab = name;
+    if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
     document.querySelectorAll(".tabpane").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + name));
     render(name);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   let currentTab = "today";
-  document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => { currentTab = t.dataset.tab; showTab(currentTab); }));
+  document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => showTab(t.dataset.tab)));
   document.querySelectorAll(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) => (b.onclick = () => {
     seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     range[seg.dataset.rangeFor] = Number(b.dataset.r);
@@ -67,6 +84,7 @@
 
   function render(name) {
     $("demoNotice").classList.toggle("hidden", !db.meta.demo);
+    $("sfSync").textContent = db.meta.lastSync ? db.meta.lastSync.slice(5).replace("-", "/").replace(" ", ", ") : "Never";
     if (name === "today") renderToday();
     if (name === "sleep") renderSleep();
     if (name === "trends") renderTrends();
@@ -190,7 +208,7 @@
     Ch.bars($("chSleepDur"), keys.map((k) => {
       const n = byDate[k];
       return { label: shortDate(k), value: n ? n.asleep / 60 : null, color: n ? scoreColor(n.score) : null };
-    }), { lo: 0, hi: 10, ticks: 5, fmt: (v) => Math.round(v) + "h", goal: SLEEP_GOAL / 60, goalLabel: "8h", emptyMsg: "Sync a few nights to see this" });
+    }), { lo: 0, hi: 10, ticks: 5, fmt: (v) => Math.round(v) + "h", tip: (v) => U.fmtDur(v * 60), goal: SLEEP_GOAL / 60, goalLabel: "8h", emptyMsg: "Sync a few nights to see this" });
     const inRange = keys.map((k) => byDate[k]).filter(Boolean);
     const avgDur = U.mean(inRange.map((n) => n.asleep));
     $("sleepDurNote").textContent = avgDur != null ? "Average " + U.fmtDur(avgDur) + " over " + inRange.length + " nights." : "";
@@ -242,13 +260,13 @@
     const byDate = Object.fromEntries(t.days.map((d) => [d.date, d]));
     const rhrVals = keys.map((k) => (byDate[k] ? byDate[k].restingHr : null));
     Ch.line($("chRhr"), keys.map((k, i) => ({ label: shortDate(k), value: rhrVals[i] })),
-      { color: "var(--red)", fill: "#ff4d5e", fmt: (v) => Math.round(v), avg: U.mean(rhrVals.filter((v) => v != null)), emptyMsg: "Needs heart rate history" });
+      { color: "var(--red)", fill: "#ff4d5e", fmt: (v) => Math.round(v), tip: (v) => v + " bpm", avg: U.mean(rhrVals.filter((v) => v != null)), emptyMsg: "Needs heart rate history" });
     const todayKey = U.dayKey(new Date());
     Ch.bars($("chSteps"), keys.map((k) => ({ label: shortDate(k), value: byDate[k] ? byDate[k].steps : null,
       color: byDate[k] && byDate[k].steps >= STEP_GOAL ? "var(--green)" : "#6fa8ff", dim: k === todayKey })),
-      { lo: 0, fmt: (v) => (v >= 1000 ? Math.round(v / 1000) + "k" : Math.round(v)), goal: STEP_GOAL, goalLabel: "8k", emptyMsg: "Needs step history" });
+      { lo: 0, fmt: (v) => (v >= 1000 ? Math.round(v / 1000) + "k" : Math.round(v)), tip: (v) => Math.round(v).toLocaleString() + " steps", goal: STEP_GOAL, goalLabel: "8k", emptyMsg: "Needs step history" });
     Ch.line($("chSpo2"), keys.map((k) => ({ label: shortDate(k), value: byDate[k] ? byDate[k].spo2 : null })),
-      { color: "var(--blue)", fill: "#4da3ff", lo: 88, hi: 100, ticks: 3, fmt: (v) => Math.round(v) + "%", emptyMsg: "Needs blood oxygen history" });
+      { color: "var(--blue)", fill: "#4da3ff", lo: 88, hi: 100, ticks: 3, fmt: (v) => Math.round(v) + "%", tip: (v) => v + "%", emptyMsg: "Needs blood oxygen history" });
   }
 
   // ================================================================ DATA
@@ -317,6 +335,69 @@
     if (!confirm("Erase all T70 Studio data in this browser? This can't be undone.")) return;
     db = C.emptyDb(); save(); nightIdx = -1; render(currentTab);
   };
+
+  // ================================================================ save on this Mac
+  async function updateFolderUi() {
+    if (!F || !F.supported) {
+      $("folderTile").classList.add("hidden");
+      $("sfFolder").textContent = "Not supported";
+      return;
+    }
+    const st = await F.status();
+    const name = F.folderName();
+    const on = st === "ready", needs = st === "needs-permission";
+    $("btnFolder").textContent = st === "off" ? "Choose folder" : "Change folder";
+    $("btnFolder").classList.toggle("cta", st === "off");
+    $("btnFolderSave").classList.toggle("hidden", !on);
+    $("btnFolderReconnect").classList.toggle("hidden", !needs);
+    $("btnFolderReconnect").classList.toggle("cta", needs);
+    $("btnFolderOff").classList.toggle("hidden", st === "off");
+    $("folderChip").textContent = on ? "On" : needs ? "Paused" : "Off";
+    $("sfFolder").textContent = on ? name : needs ? "Click to reconnect" : "Off";
+    $("folderText").textContent = on
+      ? 'Saving to "' + name + '" as ' + F.MAIN_FILE + " after every sync, plus a copy per day in Daily backups."
+      : needs ? 'Chrome needs your OK again to keep saving to "' + name + '".'
+      : "Pick a folder and your history is saved there as a file after every sync. Picking an iCloud Drive folder also gets it onto your iPhone.";
+    $("folderMeta").textContent = folderSavedAt ? "Last saved " + folderSavedAt.toLocaleTimeString() : "";
+  }
+
+  // Pull in what's on disk and combine it with this browser's copy.
+  async function loadFromFolder() {
+    const disk = await F.load();
+    if (disk && disk.steps) {
+      const local = db.meta.demo ? C.emptyDb() : db;
+      db = C.mergeDb(disk, local);
+      nightIdx = -1;
+      C.saveDb(storage, db);
+      log("sys", "Loaded history from your folder");
+    }
+    await saveToFolder();
+    render(currentTab);
+  }
+
+  if (F && F.supported) {
+    $("btnFolder").onclick = async () => {
+      try {
+        await F.choose();
+        await loadFromFolder();
+      } catch (e) { if (e.name !== "AbortError") alert("Couldn't use that folder: " + e.message); }
+      updateFolderUi();
+    };
+    const reconnect = async () => {
+      if (await F.reconnect()) await loadFromFolder();
+      updateFolderUi();
+    };
+    $("btnFolderReconnect").onclick = reconnect;
+    $("sfFolder").onclick = () => { if ($("sfFolder").textContent === "Click to reconnect") reconnect(); };
+    $("btnFolderSave").onclick = () => saveToFolder();
+    $("btnFolderOff").onclick = async () => {
+      if (!confirm("Stop saving to this folder? Files already saved stay where they are.")) return;
+      await F.forget(); folderSavedAt = null; updateFolderUi();
+    };
+    F.status().then((st) => (st === "ready" ? loadFromFolder() : null)).catch(() => {}).finally(updateFolderUi);
+  } else {
+    updateFolderUi();
+  }
 
   // ================================================================ Bluetooth
   function setConnected(on) {
@@ -541,7 +622,18 @@
   };
   $("msg").oninput = () => { $("msgCount").textContent = $("msg").value.length; };
   $("btnFound").onclick = () => stopFindPhone(true);
-  render("today");
+  showTab(location.hash.slice(1) || "today");
+  window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (k >= "1" && k <= "4") showTab(TABS[Number(k) - 1]);
+    else if (k === "c" && !(device && device.gatt.connected) && !$("btnConnect").disabled) connect();
+    else if (k === "s" && device && device.gatt.connected) syncHistory().catch((err) => log("sys", err.message));
+  });
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch((e) => log("sys", "Offline mode unavailable: " + e.message));
+  }
   let rT = null;
   window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(() => render(currentTab), 200); });
 

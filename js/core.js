@@ -171,6 +171,33 @@
     }).filter((s) => s.min > 0).sort((a, b) => (a.start < b.start ? -1 : 1));
     if (segs.length) db.sleep[dayKey(wake)] = segs;
   }
+  // Combine two histories (e.g. this browser + the file on disk). Nothing is lost:
+  // every reading from either side is kept; when both have the same slot, `b` wins.
+  function mergeDb(a, b) {
+    const out = emptyDb();
+    for (const k of ["steps", "hr", "spo2", "sleep"]) out[k] = Object.assign({}, a[k] || {}, b[k] || {});
+    for (const k of ["hr", "spo2"]) {
+      const seen = new Set(), list = [];
+      for (const x of [...((a.live || {})[k] || []), ...((b.live || {})[k] || [])]) {
+        const id = x.t + ":" + x.v;
+        if (!seen.has(id)) { seen.add(id); list.push(x); }
+      }
+      list.sort((x, y) => (x.t < y.t ? -1 : 1));
+      out.live[k] = list.slice(-500);
+    }
+    const ea = (a.meta && a.meta.exported) || {}, eb = (b.meta && b.meta.exported) || {};
+    const exported = {};
+    for (const k of new Set([...Object.keys(ea), ...Object.keys(eb)])) exported[k] = [ea[k], eb[k]].filter(Boolean).sort().pop();
+    const later = (x, y) => [x, y].filter(Boolean).sort().pop();
+    out.meta = Object.assign({}, a.meta, b.meta, {
+      exported,
+      lastSync: later(a.meta && a.meta.lastSync, b.meta && b.meta.lastSync),
+      lastExport: later(a.meta && a.meta.lastExport, b.meta && b.meta.lastExport),
+      demo: !!((a.meta && a.meta.demo) && (b.meta && b.meta.demo)),
+    });
+    return out;
+  }
+
   function addLive(db, kind, value, when = new Date()) {
     const list = db.live[kind];
     list.push({ t: minKey(when), v: value });
@@ -468,7 +495,7 @@
   const api = {
     Proto, decode, STAGES, STAGE_GUESS,
     loadDb, saveDb, emptyDb, STORE_KEY,
-    addStepsRecord, addHrRecord, addSpo2Record, addSleepSession, addLive,
+    addStepsRecord, addHrRecord, addSpo2Record, addSleepSession, addLive, mergeDb,
     analyzeNight, sleepScore, nights, dailyHealth, trends, insights,
     healthExport, commitExport, demoDb,
     util: { dayKey, minKey, hourKey, parseKey, addDays, addMin, fmtClock, fmtDur, eveningMinutes, mean, median, stdev, shortStamp },

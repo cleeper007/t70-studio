@@ -103,3 +103,17 @@ test("health export skips already-exported and incomplete data", () => {
   assert.equal(b.json.heartRate.length, 0);
   assert.equal(C.healthExport(db, { now, all: true }).json.steps.length, 1);
 });
+
+test("mergeDb keeps everything from both sides", () => {
+  const a = C.emptyDb(), b = C.emptyDb();
+  a.steps["2026-12-01T09"] = 100; b.steps["2026-12-02T09"] = 200;
+  a.hr["2026-12-01T09:00"] = 60; b.hr["2026-12-01T09:00"] = 61;
+  a.meta.exported = { steps: "2026-12-01T09" }; b.meta.exported = { steps: "2026-11-30T09", hr: "2026-12-01T08:00" };
+  a.live.hr = [{ t: "2026-12-01T10:00", v: 70 }]; b.live.hr = [{ t: "2026-12-01T10:00", v: 70 }, { t: "2026-12-01T11:00", v: 72 }];
+  const m = C.mergeDb(a, b);
+  assert.equal(Object.keys(m.steps).length, 2);
+  assert.equal(m.hr["2026-12-01T09:00"], 61);
+  assert.equal(m.meta.exported.steps, "2026-12-01T09");
+  assert.equal(m.meta.exported.hr, "2026-12-01T08:00");
+  assert.equal(m.live.hr.length, 2);
+});

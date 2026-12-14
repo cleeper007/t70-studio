@@ -6,14 +6,20 @@
 <meta name="theme-color" content="#05060a">
 <title>T70 Studio</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 <div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
 
 <div class="wrap">
+  <aside class="side">
   <header class="glass">
     <div class="brand">
-      <div class="logo" aria-hidden="true"></div>
+      <img class="logo-img" src="icons/icon-192.png" alt="" width="40" height="40">
       <div>
         <div class="title">T70 Studio</div>
         <div class="sub" id="watchVersion">Close GloryFit, then connect</div>
@@ -27,11 +33,18 @@
   </header>
 
   <nav class="tabs glass" role="tablist">
-    <button class="tab active" data-tab="today">Today</button>
-    <button class="tab" data-tab="sleep">Sleep</button>
-    <button class="tab" data-tab="trends">Trends</button>
-    <button class="tab" data-tab="data">Data</button>
+    <button class="tab active" data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg><span>Today</span><kbd>1</kbd></button>
+    <button class="tab" data-tab="sleep"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><span>Sleep</span><kbd>2</kbd></button>
+    <button class="tab" data-tab="trends"><svg viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 4 4L21 7"/><path d="M15 7h6v6"/></svg><span>Trends</span><kbd>3</kbd></button>
+    <button class="tab" data-tab="data"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Data</span><kbd>4</kbd></button>
   </nav>
+  <div class="side-foot glass">
+    <div class="sf-row"><span class="sf-label">Last sync</span><span id="sfSync">Never</span></div>
+    <div class="sf-row"><span class="sf-label">Saved on Mac</span><span id="sfFolder">Off</span></div>
+    <div class="sf-keys"><kbd>C</kbd> connect &nbsp; <kbd>S</kbd> sync &nbsp; <kbd>1</kbd>-<kbd>4</kbd> tabs</div>
+  </div>
+  </aside>
+  <div class="content">
 
   <div id="noBle" class="glass banner hidden">
     This browser can't use Bluetooth. On a Mac, open this in <b>Google Chrome</b>. On iPhone, host it online and use the <b>Bluefy</b> app.
@@ -85,7 +98,7 @@
     </section>
 
     <div class="grid">
-      <section class="glass tile">
+      <section class="glass tile span-7">
         <div class="tile-head"><div class="eyebrow">Heart rate</div><span class="chip" id="hrChip">Idle</span></div>
         <div class="metric"><span class="heart" id="heartIcon">&#9829;</span> <span id="hr">--</span><small>bpm</small></div>
         <svg class="spark" viewBox="0 0 300 90" preserveAspectRatio="none">
@@ -99,7 +112,7 @@
         <div class="tools" style="margin-top:12px"><button data-needs-conn id="btnHr">Start live</button></div>
       </section>
 
-      <section class="glass tile">
+      <section class="glass tile span-5">
         <div class="tile-head"><div class="eyebrow">Blood oxygen</div><span class="chip" id="spo2Chip">Ready</span></div>
         <div class="metric" id="spo2">--<small>%</small></div>
         <div class="note" id="spo2Meta">Spot check, takes about a minute. Keep your arm still.</div>
@@ -108,7 +121,7 @@
         <div id="weekInsight" class="note" style="font-size:14px;color:var(--text)">Sync a few nights to see your trends.</div>
       </section>
 
-      <section class="glass tile wide">
+      <section class="glass tile span-7">
         <div class="tile-head"><div class="eyebrow">Send to your wrist</div><span class="count"><span id="msgCount">0</span> / 127</span></div>
         <textarea id="msg" maxlength="127" placeholder="Type anything. It pops up and buzzes on your watch."></textarea>
         <div class="composer-foot">
@@ -122,7 +135,7 @@
         <div class="note" id="sendMeta"></div>
       </section>
 
-      <section class="glass tile wide">
+      <section class="glass tile span-5">
         <div class="tile-head"><div class="eyebrow">Watch</div></div>
         <div class="tools">
           <button data-needs-conn id="btnSync">Sync history</button>
@@ -193,12 +206,15 @@
 
   <!-- ============================== TRENDS ============================== -->
   <main id="tab-trends" class="tabpane hidden">
-    <section class="glass tile" style="margin-bottom:14px">
-      <div class="tile-head"><div class="eyebrow">What's changing</div><span class="chip">Last 7 days vs the 7 before</span></div>
-      <div id="insights" class="insights"></div>
-      <div class="kpis" id="kpis"></div>
-    </section>
     <div class="grid">
+      <section class="glass tile span-7">
+        <div class="tile-head"><div class="eyebrow">What's changing</div><span class="chip">This week vs last</span></div>
+        <div id="insights" class="insights"></div>
+      </section>
+      <section class="glass tile span-5">
+        <div class="tile-head"><div class="eyebrow">This week</div></div>
+        <div class="kpis" id="kpis"></div>
+      </section>
       <section class="glass tile wide">
         <div class="tile-head"><div class="eyebrow">Resting heart rate</div>
           <div class="seg" data-range-for="trends"><button data-r="14">2W</button><button data-r="30" class="on">1M</button><button data-r="90">3M</button></div></div>
@@ -228,6 +244,17 @@
         </div>
         <div class="note" id="healthMeta"></div>
       </section>
+      <section class="glass tile wide" id="folderTile">
+        <div class="tile-head"><div class="eyebrow">Save on this Mac</div><span class="chip" id="folderChip">Off</span></div>
+        <div class="note" style="color:var(--text)" id="folderText">Pick a folder and your history is saved there as a file after every sync. Picking an iCloud Drive folder also gets it onto your iPhone.</div>
+        <div class="tools" style="margin-top:12px">
+          <button id="btnFolder" class="cta">Choose folder</button>
+          <button id="btnFolderSave" class="hidden">Save now</button>
+          <button id="btnFolderReconnect" class="hidden">Reconnect folder</button>
+          <button id="btnFolderOff" class="hidden">Stop saving</button>
+        </div>
+        <div class="note" id="folderMeta"></div>
+      </section>
       <section class="glass tile">
         <div class="tile-head"><div class="eyebrow">Your history</div></div>
         <div class="note" id="dbStats" style="color:var(--text)"></div>
@@ -245,7 +272,7 @@
       </section>
     </div>
   </main>
-
+  </div>
 </div>
 
 <div id="findOverlay" class="hidden">
@@ -257,6 +284,7 @@
 
 <script src="js/core.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/folder.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

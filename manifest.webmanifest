@@ -1,0 +1,21 @@
+{
+  "name": "T70 Studio",
+  "short_name": "T70 Studio",
+  "description": "Sleep, heart rate and health trends for the T70 smartwatch",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05060a",
+  "theme_color": "#05060a",
+  "orientation": "any",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Sleep", "url": "./#sleep", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Trends", "url": "./#trends", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
