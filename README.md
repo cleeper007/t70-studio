@@ -47,6 +47,10 @@ History keeps growing past the week the watch holds: it's saved in the browser a
 2. Click the install icon in the address bar (or **⋮** → **Cast, save, and share** → **Install page as app**).
 3. T70 Studio gets its own window and Dock icon.
 
+### Build the Mac app from this repo
+Run `mac/install.sh`. It builds `T70 Studio.app` into `~/Applications`, moves the old copy to the Trash and
+keeps a single Dock icon in the same spot. Rerun it after every change (bump `version` in `package.json` first).
+
 ### Save to a folder on your Mac
 Data tab → **Save on this Mac** → **Choose folder**. Every sync writes `t70-studio-data.json` there, plus a copy per day in
 `Daily backups`. Pick a folder in iCloud Drive to get the file on your iPhone too. After restarting Chrome, it may ask you
@@ -69,4 +73,5 @@ js/folder.js        saving history to a folder on your computer
 js/app.js           Bluetooth connection, syncing, screens
 tests/              node tests for core.js   ->   npm test
 docs/               Apple Health guide, protocol notes, how the analysis works
+mac/                build + install the Mac app (install.sh), Dock pinning, app icon
 ```

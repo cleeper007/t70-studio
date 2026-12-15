@@ -34,8 +34,16 @@
     } catch (e) { log("sys", "Couldn't save to folder: " + e.message); updateFolderUi(); }
   }
 
-  let device = null, chrCmdW = null, chrDataW = null;
+  let device = null, chrCmdW = null, chrDataW = null, chrBatt = null;
   let hrOn = false, spo2StartedAt = 0;
+  // Connection upkeep: reconnect after drops, sync on a timer, keep battery fresh.
+  const AUTO_SYNC_MIN = 15, BATTERY_POLL_MIN = 5;
+  let userDisconnect = false, reconnectTimer = null, reconnectTries = 0;
+  let autoTimer = null, battTimer = null, syncing = null;
+  // Every packet in and out, with timestamps, so the protocol can be checked against the real watch.
+  const rawLog = [];
+  let lastRx = 0;
+  const rxCounts = {};
   let sleepSession = null, sleepEntries = [];
   const hrLive = [];
   const waiters = [];
@@ -54,6 +62,8 @@
   const scoreColor = (s) => (s >= 80 ? "var(--green)" : s >= 60 ? "var(--yellow)" : "var(--red)");
 
   function log(cls, t) {
+    rawLog.push(new Date().toISOString() + " " + cls.padEnd(3) + " " + t);
+    if (rawLog.length > 20000) rawLog.splice(0, rawLog.length - 20000);
     const el = $("log");
     const line = document.createElement("div");
     line.className = cls;
@@ -97,6 +107,7 @@
     const todayKey = U.dayKey(new Date());
     const steps = Object.entries(db.steps).filter(([k]) => k.startsWith(todayKey)).reduce((s, [, v]) => s + v, 0);
     if (Object.keys(db.steps).length) showSteps(steps);
+    showBattery();
     const t = C.trends(db);
     const last = t.nights[t.nights.length - 1];
     if (last) {
@@ -123,11 +134,28 @@
     $("stepsMeta").textContent = Math.round((total / STEP_GOAL) * 100) + "% of 8,000";
   }
 
-  function showBattery(pct, charging) {
+  // Battery comes from two places: the watch's own A2 reply and the standard 180F service.
+  // A2 also reports charging, so it wins when both arrive close together.
+  function gotBattery(pct, charging, source) {
+    if (!(pct >= 0 && pct <= 100)) { log("sys", "Ignored odd battery value " + pct + " from " + source); return; }
+    const prev = db.meta.battery;
+    const fresh = prev && Date.now() - new Date(prev.at).getTime() < 10000;
+    if (source === "180F" && fresh && prev.source === "A2") return;
+    db.meta.battery = { pct, charging: !!charging, source, at: new Date().toISOString() };
+    showBattery();
+    C.saveDb(storage, db);
+  }
+  function showBattery() {
+    const b = db.meta.battery;
+    if (!b) return;
+    const pct = b.pct;
     $("battNum").textContent = pct;
     setRing("ringBatt", pct / 100);
     $("ringBatt").style.stroke = pct <= 20 ? "var(--red)" : "var(--yellow)";
-    $("batteryMeta").textContent = charging ? "Charging" : pct <= 20 ? "Low" : "";
+    const connected = device && device.gatt.connected;
+    const age = (Date.now() - new Date(b.at).getTime()) / 60000;
+    const when = connected && age < BATTERY_POLL_MIN + 1 ? "" : age < 1 ? "just now" : age < 60 ? Math.round(age) + " min ago" : new Date(b.at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+    $("batteryMeta").textContent = [b.charging ? "Charging" : pct <= 20 ? "Low" : "", when].filter(Boolean).join(" · ");
   }
 
   const ZONE_COLORS = ["#4da3ff", "#2fe39a", "#ffd23f", "#ff8a3d", "#ff4d5e"];
@@ -407,14 +435,24 @@
     $("btnConnect").classList.toggle("hidden", on);
     $("btnDisconnect").classList.toggle("hidden", !on);
     if (!on) setHrUi(false);
+    $("sfAuto").textContent = on ? "Every " + AUTO_SYNC_MIN + " min" : reconnectTimer ? "Reconnecting" : "Off";
   }
 
-  async function send(pkt, channel = "cmd") {
-    const chr = channel === "data" ? chrDataW : chrCmdW;
-    if (!chr) throw new Error("Not connected");
-    log("out", "→ " + hex(pkt));
-    if (chr.writeValueWithoutResponse) await chr.writeValueWithoutResponse(pkt);
-    else await chr.writeValue(pkt);
+  // Writes go one at a time: overlapping GATT writes throw "operation already in progress" in Chrome.
+  let writeChain = Promise.resolve();
+  function send(pkt, channel = "cmd") {
+    const run = async () => {
+      const chr = channel === "data" ? chrDataW : chrCmdW;
+      if (!chr || !device || !device.gatt.connected) throw new Error("Not connected");
+      log("out", "→ " + hex(pkt) + (channel === "data" ? "  (data)" : ""));
+      // Use the write type the characteristic actually supports; an unsupported one is silently dropped by some watches.
+      if (chr.properties.write && chr.writeValueWithResponse) await chr.writeValueWithResponse(pkt);
+      else if (chr.writeValueWithoutResponse) await chr.writeValueWithoutResponse(pkt);
+      else await chr.writeValue(pkt);
+    };
+    const p = writeChain.then(run, run);
+    writeChain = p.catch(() => {});
+    return p;
   }
 
   function waitFor(pred, ms = 4000) {
@@ -433,10 +471,12 @@
   function onPacket(b, src) {
     log("in", "← " + hex(b) + (src === "data" ? "  (data)" : ""));
     const m = decode(b);
+    lastRx = Date.now();
+    rxCounts[m.kind] = (rxCounts[m.kind] || 0) + 1;
     for (let i = waiters.length - 1; i >= 0; i--) if (waiters[i].pred(m, b)) { waiters[i].resolve(m); waiters.splice(i, 1); }
     switch (m.kind) {
       case "version": $("watchVersion").textContent = "Firmware " + m.text; break;
-      case "battery": showBattery(m.pct, m.charging); break;
+      case "battery": gotBattery(m.pct, m.charging, "A2"); break;
       case "stepsRecord": case "stepsLive": C.addStepsRecord(db, m); break;
       case "stepsEnd": save(); renderToday(); break;
       case "sleepSession": commitSleep(); sleepSession = m; break;
@@ -467,26 +507,50 @@
     }
   }
 
-  async function syncHistory() {
+  // One sync at a time; a second request while one runs just waits for it.
+  function syncHistory() {
+    if (!syncing) syncing = runSync().finally(() => { syncing = null; });
+    return syncing;
+  }
+  async function runSync() {
     const bar = $("syncBar"), txt = $("syncText");
+    log("sys", "Sync started");
     if (db.meta.demo) {
       db = C.emptyDb(); nightIdx = -1;
       log("sys", "Cleared demo data before syncing real data");
     }
     bar.classList.remove("hidden");
     $("btnSync").disabled = true;
-    const step = async (label, pkt, endPred, ms) => {
+    // Wait for the end marker, but only give up once the watch has gone quiet for `idleMs`:
+    // a week of history can take far longer than a fixed timeout to stream in.
+    const step = async (label, pkt, endPred, idleMs = 5000) => {
       txt.textContent = "Syncing " + label;
-      try { const p = waitFor(endPred, ms); await send(pkt); await p; }
-      catch (e) { log("sys", label + ": " + e.message + " (continuing)"); }
+      const before = Object.assign({}, rxCounts);
+      const sentAt = Date.now();
+      let tick = null;
+      try {
+        const done = waitFor(endPred, 180000);
+        done.catch(() => {});
+        const idle = new Promise((_, reject) => {
+          tick = setInterval(() => {
+            if (Date.now() - Math.max(lastRx, sentAt) > idleMs) reject(new Error("watch went quiet, no end marker"));
+          }, 250);
+        });
+        await send(pkt);
+        await Promise.race([done, idle]);
+      } catch (e) { log("sys", label + ": " + e.message + " (continuing)"); }
+      finally { clearInterval(tick); }
+      const got = Object.keys(rxCounts).filter((k) => rxCounts[k] !== (before[k] || 0)).map((k) => k + " ×" + (rxCounts[k] - (before[k] || 0)));
+      log("sys", label + ": " + (got.length ? got.join(", ") : "nothing came back"));
       await sleep(200);
     };
     try {
-      await step("steps", Proto.stepsFetch(), (m) => m.kind === "stepsEnd", 8000);
-      await step("sleep", Proto.sleepFetch(), (m) => m.kind === "sleepEnd", 10000);
+      await step("steps", Proto.stepsFetch(), (m) => m.kind === "stepsEnd");
+      await step("sleep", Proto.sleepFetch(), (m) => m.kind === "sleepEnd", 8000);
       commitSleep();
-      await step("heart rate", Proto.hrHistoryFetch(), (m) => m.kind === "hrHistEnd", 12000);
-      await step("blood oxygen", Proto.spo2HistoryFetch(), (m) => m.kind === "spo2HistEnd", 10000);
+      await step("heart rate", Proto.hrHistoryFetch(), (m) => m.kind === "hrHistEnd");
+      await step("blood oxygen", Proto.spo2HistoryFetch(), (m) => m.kind === "spo2HistEnd");
+      await step("battery", Proto.battery(), (m) => m.kind === "battery", 3000);
       db.meta.lastSync = U.shortStamp(new Date());
       save();
       txt.textContent = "Synced";
@@ -498,47 +562,126 @@
     }
   }
 
+  // ---- connection
+  const listening = new WeakSet();
+  const bytesOf = (v) => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  async function listen(chr, src) {
+    await chr.startNotifications();
+    if (listening.has(chr)) return; // Chrome reuses characteristic objects after a reconnect
+    listening.add(chr);
+    chr.addEventListener("characteristicvaluechanged", (e) => onPacket(bytesOf(e.target.value), src));
+  }
+
+  // Pick the watch from Chrome's list (needs a click), then open it.
   async function connect() {
     try {
-      device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "T70" }], optionalServices: [SVC_CMD, SVC_DATA, SVC_BATT] });
-      device.addEventListener("gattserverdisconnected", () => { log("sys", "Disconnected"); setConnected(false); stopFindPhone(false); });
-      $("statusText").textContent = "Connecting";
-      log("sys", "Connecting to " + (device.name || "watch"));
-      const gatt = await device.gatt.connect();
-      const cmd = await gatt.getPrimaryService(SVC_CMD);
-      chrCmdW = await cmd.getCharacteristic(CHR_CMD_W);
-      const cmdN = await cmd.getCharacteristic(CHR_CMD_N);
-      await cmdN.startNotifications();
-      cmdN.addEventListener("characteristicvaluechanged", (e) => onPacket(new Uint8Array(e.target.value.buffer), "cmd"));
-      try {
-        const data = await gatt.getPrimaryService(SVC_DATA);
-        chrDataW = await data.getCharacteristic(CHR_DATA_W);
-        const dataN = await data.getCharacteristic(CHR_DATA_N);
-        await dataN.startNotifications();
-        dataN.addEventListener("characteristicvaluechanged", (e) => onPacket(new Uint8Array(e.target.value.buffer), "data"));
-      } catch (e) { log("sys", "Data channel not available: " + e.message); }
-      try {
-        const feat = new Uint8Array((await chrCmdW.readValue()).buffer);
-        log("sys", "Features: " + hex(feat));
-        if (feat.length >= 20 && (feat[19] & 0x01)) $("pwNotice").classList.remove("hidden");
-      } catch (e) { log("sys", "Couldn't read feature list: " + e.message); }
-      setConnected(true);
-      $("watchVersion").textContent = device.name || "T70";
-      try {
-        const bs = await gatt.getPrimaryService(SVC_BATT);
-        const bv = await (await bs.getCharacteristic(CHR_BATT)).readValue();
-        showBattery(bv.getUint8(0), false);
-      } catch (e) { /* we also ask with A2 */ }
-      await send(Proto.setTime(new Date())); await sleep(250);
-      await send(Proto.version()); await sleep(250);
-      await send(Proto.battery()); await sleep(400);
-      await syncHistory();
+      const picked = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "T70" }], optionalServices: [SVC_CMD, SVC_DATA, SVC_BATT] });
+      userDisconnect = false;
+      await openDevice(picked);
     } catch (e) {
       log("sys", "Connect failed: " + e.message);
       if (e.name !== "NotFoundError") alert("Couldn't connect: " + e.message + "\n\nMake sure GloryFit is closed and the watch is near you.");
       setConnected(false);
     }
   }
+
+  function onDisconnected() {
+    log("sys", "Disconnected");
+    clearInterval(autoTimer); clearInterval(battTimer); autoTimer = battTimer = null;
+    stopFindPhone(false);
+    if (!userDisconnect) scheduleReconnect();
+    setConnected(false);
+  }
+
+  // Back off 3 s, 10 s, 30 s, then keep trying every minute while the app is open.
+  function scheduleReconnect() {
+    clearTimeout(reconnectTimer);
+    const wait = [3, 10, 30][reconnectTries] || 60;
+    reconnectTries++;
+    log("sys", "Reconnecting in " + wait + " s");
+    reconnectTimer = setTimeout(async () => {
+      reconnectTimer = null;
+      if (userDisconnect || (device && device.gatt.connected)) return;
+      try { await openDevice(device); }
+      catch (e) { log("sys", "Reconnect failed: " + e.message); scheduleReconnect(); setConnected(false); }
+    }, wait * 1000);
+    $("sfAuto").textContent = "Reconnecting";
+  }
+
+  async function openDevice(dev) {
+    if (device !== dev) {
+      if (device) device.removeEventListener("gattserverdisconnected", onDisconnected);
+      device = dev;
+      device.addEventListener("gattserverdisconnected", onDisconnected);
+    }
+    $("statusText").textContent = "Connecting";
+    log("sys", "Connecting to " + (device.name || "watch"));
+    const gatt = await device.gatt.connect();
+    const cmd = await gatt.getPrimaryService(SVC_CMD);
+    chrCmdW = await cmd.getCharacteristic(CHR_CMD_W);
+    await listen(await cmd.getCharacteristic(CHR_CMD_N), "cmd");
+    try {
+      const data = await gatt.getPrimaryService(SVC_DATA);
+      chrDataW = await data.getCharacteristic(CHR_DATA_W);
+      await listen(await data.getCharacteristic(CHR_DATA_N), "data");
+    } catch (e) { log("sys", "Data channel not available: " + e.message); }
+    try {
+      const feat = bytesOf(await chrCmdW.readValue());
+      log("sys", "Features: " + hex(feat));
+      if (feat.length >= 20 && (feat[19] & 0x01)) $("pwNotice").classList.remove("hidden");
+    } catch (e) { log("sys", "Couldn't read feature list: " + e.message); }
+    try {
+      const bs = await gatt.getPrimaryService(SVC_BATT);
+      chrBatt = await bs.getCharacteristic(CHR_BATT);
+      if (chrBatt.properties.notify) {
+        await chrBatt.startNotifications();
+        if (!listening.has(chrBatt)) {
+          listening.add(chrBatt);
+          chrBatt.addEventListener("characteristicvaluechanged", (e) => { log("in", "← 2A19 " + e.target.value.getUint8(0) + "%"); gotBattery(e.target.value.getUint8(0), false, "180F"); });
+        }
+      }
+    } catch (e) { chrBatt = null; log("sys", "No standard battery service: " + e.message); }
+    reconnectTries = 0;
+    setConnected(true);
+    $("watchVersion").textContent = device.name || "T70";
+    await send(Proto.setTime(new Date())); await sleep(250);
+    await send(Proto.version()); await sleep(250);
+    await pollBattery();
+    clearInterval(autoTimer); clearInterval(battTimer);
+    autoTimer = setInterval(() => syncHistory().catch((e) => log("sys", "Auto-sync: " + e.message)), AUTO_SYNC_MIN * 60000);
+    battTimer = setInterval(() => pollBattery().catch(() => {}), BATTERY_POLL_MIN * 60000);
+    await syncHistory();
+  }
+
+  async function pollBattery() {
+    if (chrBatt) {
+      try { const v = await chrBatt.readValue(); log("in", "← 2A19 " + v.getUint8(0) + "%"); gotBattery(v.getUint8(0), false, "180F"); }
+      catch (e) { log("sys", "Battery read: " + e.message); }
+    }
+    await send(Proto.battery()); // A2 reply lands in onPacket and overrides with the charging flag
+  }
+
+  // On launch, reopen the watch picked last time without the chooser.
+  // Needs Chrome's "Web Bluetooth new permissions backend" (chrome://flags); silently skipped without it.
+  async function autoConnect() {
+    if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
+    try {
+      const known = (await navigator.bluetooth.getDevices()).filter((d) => (d.name || "").startsWith("T70"));
+      if (!known.length) return;
+      log("sys", "Found " + known[0].name + " from last time, connecting");
+      userDisconnect = false;
+      device = null;
+      try { await openDevice(known[0]); }
+      catch (e) { device = known[0]; log("sys", "Watch not reachable yet: " + e.message); scheduleReconnect(); setConnected(false); }
+    } catch (e) { log("sys", "Auto-connect: " + e.message); }
+  }
+
+  // Coming back to the window after a while: sync if the last one is stale.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !(device && device.gatt.connected)) return;
+    const last = db.meta.lastSync ? U.parseKey(db.meta.lastSync.replace(" ", "T")) : null;
+    if (!last || Date.now() - last.getTime() > 10 * 60000) syncHistory().catch((e) => log("sys", e.message));
+  });
 
   async function toggleHr() {
     if (!hrOn) {
@@ -608,12 +751,16 @@
   if (!navigator.bluetooth) { $("noBle").classList.remove("hidden"); $("btnConnect").disabled = true; }
   setConnected(false);
   $("btnConnect").onclick = connect;
-  $("btnDisconnect").onclick = () => { if (device && device.gatt.connected) device.gatt.disconnect(); };
+  $("btnDisconnect").onclick = () => {
+    userDisconnect = true; clearTimeout(reconnectTimer); reconnectTimer = null;
+    if (device && device.gatt.connected) device.gatt.disconnect(); else setConnected(false);
+  };
+  $("btnSaveLog").onclick = () => download("t70-log-" + new Date().toISOString().slice(0, 19).replace(/:/g, "-") + ".txt", rawLog.join("\n"));
   $("btnSync").onclick = () => syncHistory().catch((e) => log("sys", e.message));
   $("btnHr").onclick = () => toggleHr().catch((e) => log("sys", e.message));
   $("btnSpo2").onclick = () => measureSpo2().catch((e) => log("sys", e.message));
   $("btnTime").onclick = () => send(Proto.setTime(new Date())).catch((e) => log("sys", e.message));
-  $("btnBattery").onclick = () => send(Proto.battery()).catch((e) => log("sys", e.message));
+  $("btnBattery").onclick = () => pollBattery().catch((e) => log("sys", e.message));
   $("btnPing").onclick = () => sendMessage("Hey! T70 Studio is connected.", 4);
   $("btnSend").onclick = () => {
     const t = $("msg").value.trim();
@@ -623,6 +770,7 @@
   $("msg").oninput = () => { $("msgCount").textContent = $("msg").value.length; };
   $("btnFound").onclick = () => stopFindPhone(true);
   showTab(location.hash.slice(1) || "today");
+  autoConnect();
   window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;

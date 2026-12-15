@@ -40,6 +40,7 @@
   </nav>
   <div class="side-foot glass">
     <div class="sf-row"><span class="sf-label">Last sync</span><span id="sfSync">Never</span></div>
+    <div class="sf-row"><span class="sf-label">Auto-sync</span><span id="sfAuto">Off</span></div>
     <div class="sf-row"><span class="sf-label">Saved on Mac</span><span id="sfFolder">Off</span></div>
     <div class="sf-keys"><kbd>C</kbd> connect &nbsp; <kbd>S</kbd> sync &nbsp; <kbd>1</kbd>-<kbd>4</kbd> tabs</div>
   </div>
@@ -146,6 +147,7 @@
         <div class="note">Press "Find phone" on the watch and this screen will light up and beep.</div>
         <details class="log">
           <summary>Bluetooth log</summary>
+          <div class="tools" style="margin:8px 0"><button id="btnSaveLog">Save log file</button></div>
           <div id="log"></div>
         </details>
       </section>
