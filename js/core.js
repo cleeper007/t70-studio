@@ -123,10 +123,10 @@
     }
   }
 
-  // Sleep stage codes. The community research has seen codes 1-4 but has not
-  // confirmed what each means. This is the best guess: compare one night with
-  // GloryFit and change it here if it's off.
-  const STAGES = { 1: "deep", 2: "light", 3: "rem", 4: "awake" };
+  // Sleep stage codes. 3 = awake and 4 = REM were checked against GloryFit on Carson's
+  // watch (2026-12-15). 1 = deep and 2 = light are still the community-research guess.
+  const STAGES = { 1: "deep", 2: "light", 3: "awake", 4: "rem" };
+  const STAGE_AWAKE = 3;
   const STAGE_GUESS = true;
 
   // ------------------------------------------------------------------ history store
@@ -457,14 +457,14 @@
       let t = bed, left = Math.round(asleep);
       let cyc = 0;
       while (left >= 1 && cyc < 40) {
-        const pattern = cyc < 2 ? [[2, 25], [1, 30], [2, 20], [3, 15]] : [[2, 35], [1, 10], [3, 25], [4, 4]];
+        const pattern = cyc < 2 ? [[2, 25], [1, 30], [2, 20], [4, 15]] : [[2, 35], [1, 10], [4, 25], [3, 4]];
         for (const [st, m0] of pattern) {
           const m = Math.max(3, Math.round(m0 * (0.7 + rnd() * 0.6)));
-          const use = st === 4 ? m : Math.min(m, Math.round(left));
+          const use = st === STAGE_AWAKE ? m : Math.min(m, Math.round(left));
           if (use <= 0) break;
           segs.push({ start: minKey(t), stage: st, min: use });
           t = addMin(t, use);
-          if (st !== 4) left -= use;
+          if (st !== STAGE_AWAKE) left -= use;
           if (left <= 0) break;
         }
         cyc++;

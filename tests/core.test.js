@@ -30,16 +30,17 @@ test("sleep session + stages land on the right nights", () => {
   const db = C.emptyDb();
   const s = C.decode(Uint8Array.of(0x31, 0x01, 0x07, 0xEA, 0x09, 0x05, 3));
   assert.equal(s.kind, "sleepSession");
-  // 23:40 light 50min, 00:30 deep 40min, 01:10 awake 5min
-  const st = C.decode(Uint8Array.of(0x32, 23, 40, 2, 1, 0, 50, 0, 30, 1, 1, 0, 40, 1, 10, 4, 1, 0, 5));
-  assert.equal(st.entries.length, 3);
+  // 23:40 light 50min, 00:30 deep 40min, 01:10 awake 5min, 01:15 REM 20min
+  const st = C.decode(Uint8Array.of(0x32, 23, 40, 2, 1, 0, 50, 0, 30, 1, 1, 0, 40, 1, 10, 3, 1, 0, 5, 1, 15, 4, 1, 0, 20));
+  assert.equal(st.entries.length, 4);
   C.addSleepSession(db, s, st.entries);
   const segs = db.sleep["2026-09-05"];
   assert.equal(segs[0].start, "2026-09-04T23:40"); // after noon -> evening before
   assert.equal(segs[1].start, "2026-09-05T00:30");
   const n = C.analyzeNight("2026-09-05", segs);
-  assert.equal(n.asleep, 90);
+  assert.equal(n.asleep, 110);
   assert.equal(n.awake, 5);
+  assert.equal(n.rem, 20);
   assert.equal(C.util.fmtClock(n.bedtimeMin), "11:40 PM");
 });
 

@@ -32,7 +32,7 @@ Packets are raw bytes, first byte is the command. Years are 2 bytes, big-endian.
 
 ## Sleep stage codes
 
-1 deep, 2 light, 3 REM, 4 awake (`STAGES` in `js/core.js`).
+1 deep, 2 light, 3 awake, 4 REM (`STAGES` in `js/core.js`). 3 and 4 checked against GloryFit; 1 and 2 not yet.
 
 ## Never send
 
