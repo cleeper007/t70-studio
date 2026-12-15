@@ -51,6 +51,11 @@
     This browser can't use Bluetooth. On a Mac, open this in <b>Google Chrome</b>. On iPhone, host it online and use the <b>Bluefy</b> app.
     You can still look around with demo data from the Data tab.
   </div>
+  <div id="autoNotice" class="glass banner warn hidden">
+    Turn on auto-connect once: in Chrome, open <b>chrome://flags/#enable-web-bluetooth-new-permissions-backend</b>,
+    set it to <b>Enabled</b>, click <b>Relaunch</b>, then connect one more time. After that the app finds your watch by itself.
+    <button id="btnCopyFlag" style="margin-left:8px">Copy address</button>
+  </div>
   <div id="pwNotice" class="glass banner warn hidden">Your watch wants a pairing password. This version doesn't handle that yet.</div>
   <div id="demoNotice" class="glass banner warn hidden">You're looking at demo data. Clear it from the Data tab before syncing your real watch.</div>
   <div id="syncBar" class="glass banner hidden"><span id="syncText">Syncing</span></div>

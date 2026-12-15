@@ -594,21 +594,43 @@
   }
 
   // Back off 3 s, 10 s, 30 s, then keep trying every minute while the app is open.
+  // Where Chrome supports it, also listen for the watch's advertisements and connect the moment it shows up.
   function scheduleReconnect() {
     clearTimeout(reconnectTimer);
     const wait = [3, 10, 30][reconnectTries] || 60;
     reconnectTries++;
     log("sys", "Reconnecting in " + wait + " s");
-    reconnectTimer = setTimeout(async () => {
-      reconnectTimer = null;
-      if (userDisconnect || (device && device.gatt.connected)) return;
-      try { await openDevice(device); }
-      catch (e) { log("sys", "Reconnect failed: " + e.message); scheduleReconnect(); setConnected(false); }
-    }, wait * 1000);
-    $("sfAuto").textContent = "Reconnecting";
+    reconnectTimer = setTimeout(tryReconnect, wait * 1000);
+    watchForWatch();
+    $("sfAuto").textContent = "Looking for watch";
+  }
+  async function tryReconnect() {
+    reconnectTimer = null;
+    if (userDisconnect || !device || device.gatt.connected || connecting) return;
+    try { await openDevice(device); }
+    catch (e) { log("sys", "Reconnect failed: " + e.message); if (!(device && device.gatt.connected)) { scheduleReconnect(); setConnected(false); } }
+  }
+  let watchingAds = false, connecting = false;
+  async function watchForWatch() {
+    if (watchingAds || !device || !device.watchAdvertisements) return;
+    try {
+      watchingAds = true;
+      device.addEventListener("advertisementreceived", onAdvert);
+      await device.watchAdvertisements();
+    } catch (e) { watchingAds = false; log("sys", "Can't watch for the watch's signal: " + e.message); }
+  }
+  function onAdvert() {
+    if (userDisconnect || !device || device.gatt.connected || connecting) return;
+    log("sys", "Watch is in range");
+    clearTimeout(reconnectTimer);
+    tryReconnect();
   }
 
   async function openDevice(dev) {
+    connecting = true;
+    try { await openDeviceInner(dev); } finally { connecting = false; }
+  }
+  async function openDeviceInner(dev) {
     if (device !== dev) {
       if (device) device.removeEventListener("gattserverdisconnected", onDisconnected);
       device = dev;
@@ -642,6 +664,8 @@
       }
     } catch (e) { chrBatt = null; log("sys", "No standard battery service: " + e.message); }
     reconnectTries = 0;
+    clearTimeout(reconnectTimer); reconnectTimer = null;
+    if (watchingAds) { watchingAds = false; device.removeEventListener("advertisementreceived", onAdvert); }
     setConnected(true);
     $("watchVersion").textContent = device.name || "T70";
     await send(Proto.setTime(new Date())); await sleep(250);
@@ -662,17 +686,21 @@
   }
 
   // On launch, reopen the watch picked last time without the chooser.
-  // Needs Chrome's "Web Bluetooth new permissions backend" (chrome://flags); silently skipped without it.
+  // Needs Chrome's "Web Bluetooth new permissions backend" (chrome://flags); without it, a banner explains how to turn it on.
   async function autoConnect() {
-    if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
+    if (!navigator.bluetooth) return;
+    if (!navigator.bluetooth.getDevices) {
+      log("sys", "Auto-connect off: Chrome can't remember Bluetooth devices yet (flag not enabled)");
+      $("autoNotice").classList.remove("hidden");
+      return;
+    }
     try {
       const known = (await navigator.bluetooth.getDevices()).filter((d) => (d.name || "").startsWith("T70"));
-      if (!known.length) return;
+      if (!known.length) { log("sys", "Auto-connect: no remembered watch yet, connect once with the button"); return; }
       log("sys", "Found " + known[0].name + " from last time, connecting");
       userDisconnect = false;
-      device = null;
       try { await openDevice(known[0]); }
-      catch (e) { device = known[0]; log("sys", "Watch not reachable yet: " + e.message); scheduleReconnect(); setConnected(false); }
+      catch (e) { log("sys", "Watch not reachable yet: " + e.message); scheduleReconnect(); setConnected(false); }
     } catch (e) { log("sys", "Auto-connect: " + e.message); }
   }
 
@@ -755,6 +783,8 @@
     userDisconnect = true; clearTimeout(reconnectTimer); reconnectTimer = null;
     if (device && device.gatt.connected) device.gatt.disconnect(); else setConnected(false);
   };
+  $("btnCopyFlag").onclick = () => navigator.clipboard.writeText("chrome://flags/#enable-web-bluetooth-new-permissions-backend")
+    .then(() => ($("btnCopyFlag").textContent = "Copied")).catch(() => {});
   $("btnSaveLog").onclick = () => download("t70-log-" + new Date().toISOString().slice(0, 19).replace(/:/g, "-") + ".txt", rawLog.join("\n"));
   $("btnSync").onclick = () => syncHistory().catch((e) => log("sys", e.message));
   $("btnHr").onclick = () => toggleHr().catch((e) => log("sys", e.message));
